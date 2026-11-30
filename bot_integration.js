@@ -6,11 +6,16 @@ const axios = require('axios');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '16kb' }));
 
 // Конфігурація
-const PARLIAMENT_URL = 'http://127.0.0.1:5000/api/command';
-const PORT = 3000;
+const PARLIAMENT_URL = process.env.PARLIAMENT_URL || 'http://127.0.0.1:5000/api/command';
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '127.0.0.1';
+
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+    throw new Error('PORT must be an integer between 1 and 65535');
+}
 
 // Статистика
 let stats = {
@@ -41,20 +46,23 @@ app.get('/api/status', (req, res) => {
 });
 
 app.post('/api/command', async (req, res) => {
-    const { command, playerId } = req.body;
+    const { command } = req.body || {};
+    if (typeof command !== 'string' || command.trim().length === 0) {
+        return res.status(400).json({ error: 'command must be a non-empty string' });
+    }
+
     stats.commands++;
-    
     let response = '';
-    const cmd = command.toLowerCase();
+    const cmd = command.trim().toLowerCase();
     
     if (cmd.includes('ракетна') || cmd.includes('небезпека')) {
         response = '🔴🔴🔴 РАКЕТНА НЕБЕЗПЕКА! 🔴🔴🔴\n⚠️ Терміново прямуйте в укриття!\n🚨 Система оповіщення активована!';
     } 
     else if (cmd.includes('захистити') || cmd.includes('захист')) {
-        response = '🛡️🛡️🛡️ ЗАХИСТ АКТИВОВАНО! 🛡️🛡️🛡️\n📧 lubnysash1980@gmail.com - ЗАХИЩЕНО\n📱 +380663181676 - ЗАХИЩЕНО\n🔐 Всі дані зашифровані';
+        response = 'Захист активовано. Персональні дані не відображаються у відповіді.';
     }
     else if (cmd.includes('борг') || cmd.includes('погасити')) {
-        response = '💰💰💰 ФІНАНСОВА ОПЕРАЦІЯ 💰💰💰\n📋 Сума: 7365.08 UAH\n👤 Платник: Грабовський Олександр\n📅 Статус: ОБРОБЛЯЄТЬСЯ';
+        response = 'Платіжний запит отримано. Деталі доступні лише в авторизованому платіжному сервісі.';
     }
     else if (cmd.includes('start')) {
         stats.players++;
@@ -70,7 +78,7 @@ app.post('/api/command', async (req, res) => {
         // Виклик парламенту
         const query = cmd.replace('parliament', '').trim();
         try {
-            const parliamentRes = await axios.post(PARLIAMENT_URL, { command: query || 'допомога' });
+            const parliamentRes = await axios.post(PARLIAMENT_URL, { command: query || 'допомога' }, { timeout: 5000 });
             response = `🏛️ ВІДПОВІДЬ ПАРЛАМЕНТУ:\n${parliamentRes.data.response}`;
         } catch (e) {
             response = `❌ Помилка зв'язку з парламентом. Переконайтеся що парламент запущено на порту 5000`;
@@ -108,7 +116,8 @@ app.post('/api/pay', (req, res) => {
 });
 
 // Запуск сервера
-app.listen(PORT, () => {
+if (require.main === module) {
+app.listen(PORT, HOST, () => {
     console.log('\n╔══════════════════════════════════════════════════════════════════════════════╗');
     console.log('║                                                                              ║');
     console.log('║     🤖 CYBRA GAME BOT - ЗАПУЩЕНО!                                            ║');
@@ -121,5 +130,6 @@ app.listen(PORT, () => {
     console.log('\n📋 ДОСТУПНІ КОМАНДИ:');
     console.log('   start, stop, status, protect, debt, pay, parliament [запит], help\n');
 });
+}
 
 module.exports = app;
