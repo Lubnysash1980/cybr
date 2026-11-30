@@ -11,7 +11,7 @@ beforeAll((done) => {
   });
 });
 
-afterAll((done) => server.close(done));
+afterAll((done) => { server.close(done); });
 
 test("health endpoint responds", async () => {
   const response = await axios.get(`${baseUrl}/health`);
